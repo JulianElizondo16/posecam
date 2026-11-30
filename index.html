@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+    <meta name="theme-color" content="#0b0b10">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PoseCam">
+    <title>PoseCam</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="img/icono.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="img/icono-180.png">
+    <link rel="stylesheet" href="css/posecam.css">
+</head>
+<body>
+<div id="app">
+
+    <!-- Camara + silueta guia -->
+    <div id="escenario">
+        <video id="video" playsinline muted autoplay></video>
+        <canvas id="lienzo"></canvas>
+        <div id="cuenta" class="oculto">3</div>
+        <div id="flash"></div>
+    </div>
+
+    <!-- Barra superior -->
+    <header id="barra_superior">
+        <button type="button" class="pose-actual" data-accion="3">
+            <span id="pose_tipo" class="chip">Selfie</span>
+            <span id="pose_nombre">Elige una pose</span>
+            <svg viewBox="0 0 24 24" class="ico-mini"><path d="M7 10l5 5 5-5"/></svg>
+        </button>
+        <div class="grupo-botones">
+            <button type="button" class="boton-icono" data-accion="7" aria-label="Invertir pose" id="boton_invertir">
+                <svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>
+            </button>
+            <button type="button" class="boton-icono" data-accion="2" aria-label="Mostrar u ocultar guía" id="boton_guia">
+                <svg viewBox="0 0 24 24" class="ojo-abierto"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg viewBox="0 0 24 24" class="ojo-cerrado"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.5 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+            <button type="button" class="boton-icono" data-accion="8" aria-label="Ajustes">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Pista de correccion -->
+    <div id="pista_caja"><span id="pista">Toca "Iniciar" para empezar</span></div>
+
+    <!-- Barra inferior -->
+    <footer id="barra_inferior">
+        <button type="button" class="boton-redondo boton-galeria" data-accion="20" aria-label="Galería">
+            <img id="ultima_foto" alt="" class="oculto">
+            <svg viewBox="0 0 24 24" id="icono_galeria"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+        </button>
+        <div class="centro-disparo">
+            <button type="button" id="auto_chip" class="chip-auto activo" data-accion="6">AUTO</button>
+            <button type="button" id="disparador" data-accion="5" aria-label="Tomar foto">
+                <svg viewBox="0 0 100 100" class="anillo">
+                    <circle cx="50" cy="50" r="45" class="anillo-fondo"/>
+                    <circle cx="50" cy="50" r="45" class="anillo-progreso" id="anillo_progreso"/>
+                </svg>
+                <span id="puntaje">--</span>
+            </button>
+        </div>
+        <button type="button" class="boton-redondo" data-accion="1" aria-label="Cambiar cámara">
+            <svg viewBox="0 0 24 24"><path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9 13.5a3 3 0 0 1 5.6-1.5M15 12.5a3 3 0 0 1-5.6 1.5M14.6 10v2h-2M9.4 16v-2h2"/></svg>
+        </button>
+    </footer>
+
+    <!-- Pantalla de inicio -->
+    <section id="inicio">
+        <div class="inicio-contenido">
+            <img src="img/icono.svg" alt="" class="inicio-logo">
+            <h1>PoseCam</h1>
+            <p>Elige una pose, colócate dentro de la silueta y la foto se toma sola cuando coincides.</p>
+            <button type="button" class="boton-principal" data-accion="0" id="boton_iniciar">Iniciar cámara</button>
+            <p id="estado_carga" class="estado-carga"></p>
+        </div>
+    </section>
+
+    <!-- Hoja: biblioteca de poses -->
+    <section id="hoja_poses" class="hoja" aria-hidden="true">
+        <div class="hoja-cabecera">
+            <h2>Poses</h2>
+            <button type="button" class="boton-icono" data-accion="4" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="pestanas">
+            <button type="button" class="pestana activa" data-accion="9" data-valor="selfie">Selfie</button>
+            <button type="button" class="pestana" data-accion="9" data-valor="frontal">Frontal</button>
+            <button type="button" class="pestana" data-accion="9" data-valor="pareja">Pareja</button>
+            <button type="button" class="pestana" data-accion="9" data-valor="propias">Mías</button>
+        </div>
+        <p id="descripcion_pestana" class="descripcion-pestana"></p>
+        <div id="rejilla_poses" class="rejilla-poses"></div>
+        <div id="acciones_propias" class="acciones-propias oculto">
+            <button type="button" class="boton-secundario" data-accion="13">Crear desde una foto</button>
+            <button type="button" class="boton-secundario" data-accion="14">Crear con la cámara (5 s)</button>
+            <div class="fila">
+                <button type="button" class="boton-texto" data-accion="16">Exportar</button>
+                <button type="button" class="boton-texto" data-accion="17">Importar</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Hoja: ajustes -->
+    <section id="hoja_ajustes" class="hoja" aria-hidden="true">
+        <div class="hoja-cabecera">
+            <h2>Ajustes</h2>
+            <button type="button" class="boton-icono" data-accion="4" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <label class="ajuste">
+            <span>Indicaciones por voz</span>
+            <select data-ajuste="voz">
+                <option value="frontal">Solo en poses frontales</option>
+                <option value="siempre">Siempre</option>
+                <option value="nunca">Nunca</option>
+            </select>
+        </label>
+        <label class="ajuste">
+            <span>Precisión para disparar: <b id="valor_umbral">85%</b></span>
+            <input type="range" min="65" max="95" step="1" data-ajuste="umbral">
+        </label>
+        <label class="ajuste ajuste-fila">
+            <span>Mostrar mi esqueleto</span>
+            <input type="checkbox" data-ajuste="esqueleto">
+        </label>
+        <label class="ajuste ajuste-fila">
+            <span>Guardar selfies en espejo (como te ves)</span>
+            <input type="checkbox" data-ajuste="guardar_espejo">
+        </label>
+        <label class="ajuste">
+            <span>Modelo de detección</span>
+            <select data-ajuste="modelo">
+                <option value="lite">Rápido (recomendado)</option>
+                <option value="full">Preciso (más lento)</option>
+            </select>
+        </label>
+    </section>
+
+    <!-- Hoja: galeria de fotos tomadas -->
+    <section id="hoja_galeria" class="hoja" aria-hidden="true">
+        <div class="hoja-cabecera">
+            <h2>Galería</h2>
+            <button type="button" class="boton-icono" data-accion="4" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <p class="descripcion-pestana">Tus fotos de PoseCam, guardadas en este teléfono. Usa "Guardar" o "Compartir" para pasarlas a tu galería del teléfono.</p>
+        <div id="rejilla_galeria" class="rejilla-galeria"></div>
+    </section>
+
+    <!-- Vista previa de la foto -->
+    <section id="vista_previa" class="modal" aria-hidden="true">
+        <img id="foto_previa" alt="Foto tomada">
+        <div class="modal-acciones">
+            <button type="button" class="boton-secundario" data-accion="10" id="boton_otra">Otra</button>
+            <button type="button" class="boton-secundario oculto" data-accion="22" id="boton_eliminar_foto">Eliminar</button>
+            <button type="button" class="boton-secundario" data-accion="12" id="boton_compartir">Compartir</button>
+            <button type="button" class="boton-principal" data-accion="11">Guardar</button>
+        </div>
+    </section>
+
+    <!-- Modal: crear pose propia -->
+    <section id="modal_crear" class="modal modal-tarjeta" aria-hidden="true">
+        <div class="tarjeta">
+            <div class="hoja-cabecera">
+                <h2>Nueva pose</h2>
+                <button type="button" class="boton-icono" data-accion="4" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
+            <canvas id="miniatura_creacion" width="160" height="200"></canvas>
+            <p id="mensaje_creacion" class="estado-carga"></p>
+            <label class="ajuste">
+                <span>Nombre</span>
+                <input type="text" id="nombre_pose" maxlength="40" placeholder="Ej. Mano en el sombrero">
+            </label>
+            <label class="ajuste">
+                <span>Tipo</span>
+                <select id="tipo_pose">
+                    <option value="selfie">Selfie (teléfono en la mano)</option>
+                    <option value="frontal">Frontal (cuerpo completo)</option>
+                </select>
+            </label>
+            <label class="ajuste" id="fila_mano">
+                <span>¿Con qué mano sostienes el teléfono?</span>
+                <select id="mano_pose">
+                    <option value="der">Derecha</option>
+                    <option value="izq">Izquierda</option>
+                    <option value="ninguna">Ninguna (está apoyado)</option>
+                </select>
+            </label>
+            <p id="nota_pareja" class="descripcion-pestana oculto">Pose en pareja (2 personas). En selfie no se evalúan los brazos de afuera, porque uno sostiene el teléfono.</p>
+            <button type="button" class="boton-principal" data-accion="15" id="boton_guardar_pose">Guardar pose</button>
+        </div>
+    </section>
+
+    <input type="file" id="archivo_foto" accept="image/*" hidden>
+    <input type="file" id="archivo_json" accept=".json,application/json" hidden>
+</div>
+
+<script type="module" src="js/posecam.js"></script>
+</body>
+</html>
