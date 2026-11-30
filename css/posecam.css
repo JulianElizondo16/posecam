@@ -40,6 +40,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #escenario { position: absolute; inset: 0; background: #000; overflow: hidden; }
 #video, #lienzo { position: absolute; inset: 0; width: 100%; height: 100%; }
 #video { object-fit: cover; }
+#video.completa { object-fit: contain; }
 .espejo { transform: scaleX(-1); }
 
 #cuenta {
@@ -109,6 +110,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
     border: 1px solid var(--borde); margin-bottom: 12px;
 }
 .boton-redondo:active, .boton-icono:active { transform: scale(0.94); }
+.lado-camara { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.lado-camara .boton-redondo { margin-bottom: 12px; }
 .centro-disparo { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .chip-auto {
     font-size: 12px; font-weight: 800; letter-spacing: 0.08em; padding: 5px 12px; border-radius: 999px;

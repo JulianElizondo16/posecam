@@ -35,9 +35,9 @@ index.html                 Pantalla única (cámara, barras, hojas y modales)
 sw.js                      Service worker: app instalable y sin conexión
 manifest.json, img/        Manifiesto e íconos de la app
 css/posecam.css            Estilos
-js/posecam.js              Componente principal: primera_carga(), aplicarAccion(accion) con switch numerado (0-22)
+js/posecam.js              Componente principal: primera_carga(), aplicarAccion(accion) con switch numerado (0-23)
 js/helpers/
-  camara_helper.js         camh_  abrir/cambiar cámara, capturar foto
+  camara_helper.js         camh_  abrir/cambiar cámara (4:3, sensor completo), zoom, lentes traseros, capturar foto
   detector_helper.js       deth_  MediaPipe Pose (local, sin internet), 1 o 2 personas
   geometria_helper.js      gh_    puntos, comparación por ángulos, pistas en texto
   poses_helper.js          poh_   poses base (selfie, frontal, pareja), poses propias, espejo, exportar/importar

@@ -1,5 +1,5 @@
 // Service worker de PoseCam: guarda la app en el telefono para abrirla sin conexion
-const VERSION = 'posecam-v3';
+const VERSION = 'posecam-v4';
 
 // Archivos de la app que se guardan al instalar (los modelos y wasm se guardan la primera vez que se usan)
 const ESENCIALES = [

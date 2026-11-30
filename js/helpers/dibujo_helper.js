@@ -224,9 +224,10 @@ export function dibh_dibujar_siluetas(destino, datos) {
     destino.restore();
 }
 
-// Escala y desplazamiento del video (object-fit: cover) dentro del canvas
-export function dibh_mapeo_video(video_ancho, video_alto, ancho, alto) {
-    const escala = Math.max(ancho / video_ancho, alto / video_alto);
+// Escala y desplazamiento del video dentro del canvas.
+// completa = object-fit: contain (se ve todo el cuadro); si no, cover (llena la pantalla recortando)
+export function dibh_mapeo_video(video_ancho, video_alto, ancho, alto, completa = false) {
+    const escala = (completa ? Math.min : Math.max)(ancho / video_ancho, alto / video_alto);
     return { escala, dx: (ancho - video_ancho * escala) / 2, dy: (alto - video_alto * escala) / 2 };
 }
 

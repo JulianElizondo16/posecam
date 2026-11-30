@@ -1,7 +1,7 @@
 // Componente principal de PoseCam: camara, siluetas guia, comparacion, disparo automatico y galeria
 import { GH_PUNTOS, gh_puntos_desde_landmarks, gh_puntos_desde_pose, gh_comparar, gh_pista } from './helpers/geometria_helper.js';
 import { poh_poses_base, poh_es_pareja, poh_cargar_propias, poh_guardar_propia, poh_eliminar_propia, poh_exportar, poh_importar, poh_desde_landmarks, poh_espejar } from './helpers/poses_helper.js';
-import { camh_disponible, camh_abrir, camh_capturar } from './helpers/camara_helper.js';
+import { camh_disponible, camh_abrir, camh_capturar, camh_rango_zoom, camh_aplicar_zoom, camh_lentes_traseros } from './helpers/camara_helper.js';
 import { deth_iniciar, deth_listo, deth_detectar_video, deth_detectar_imagen, deth_cambiar_modelo, deth_ajustar_personas } from './helpers/detector_helper.js';
 import { dibh_ajustar_lienzo, dibh_calcular_encaje, dibh_dibujar_siluetas, dibh_dibujar_esqueleto, dibh_dibujar_miniatura, dibh_mapeo_video } from './helpers/dibujo_helper.js';
 import { vozh_iniciar, vozh_hablar, vozh_callar } from './helpers/voz_helper.js';
@@ -14,7 +14,7 @@ const el = {
     escenario: $('#escenario'), video: $('#video'), lienzo: $('#lienzo'), cuenta: $('#cuenta'), flash: $('#flash'),
     inicio: $('#inicio'), estado_carga: $('#estado_carga'), boton_iniciar: $('#boton_iniciar'),
     pose_tipo: $('#pose_tipo'), pose_nombre: $('#pose_nombre'), boton_guia: $('#boton_guia'), boton_invertir: $('#boton_invertir'),
-    pista: $('#pista'), auto_chip: $('#auto_chip'), anillo: $('#anillo_progreso'), puntaje: $('#puntaje'),
+    pista: $('#pista'), auto_chip: $('#auto_chip'), zoom_chip: $('#zoom_chip'), lente_trasero: $('#lente_trasero'), anillo: $('#anillo_progreso'), puntaje: $('#puntaje'),
     ultima_foto: $('#ultima_foto'), icono_galeria: $('#icono_galeria'),
     hoja_poses: $('#hoja_poses'), hoja_ajustes: $('#hoja_ajustes'), hoja_galeria: $('#hoja_galeria'),
     rejilla: $('#rejilla_poses'), rejilla_galeria: $('#rejilla_galeria'),
@@ -41,6 +41,7 @@ const DESCRIPCIONES = {
 const estado = {
     //Camara
     iniciada: false, orientacion: 'user', espejo: true, video_ancho: 0, video_alto: 0, cambiando_camara: false,
+    zoom_niveles: [], zoom_indice: 0,
     //Lienzo
     ctx: null, lienzo_ancho: 0, lienzo_alto: 0,
     //Poses
@@ -54,7 +55,7 @@ const estado = {
     //Fotos
     foto_actual: null, url_ultima_foto: null, urls_galeria: [],
     //Ajustes guardados
-    ajustes: { voz: 'frontal', umbral: 85, esqueleto: false, guardar_espejo: true, modelo: 'lite' },
+    ajustes: { voz: 'frontal', umbral: 85, esqueleto: false, guardar_espejo: true, modelo: 'lite', vista: 'completa', lente_trasero: '' },
 };
 
 //Lectura y escritura segura del almacenamiento del navegador
@@ -117,6 +118,7 @@ function registrar_app() {
 //6 auto on/off | 7 invertir pose | 8 abrir ajustes | 9 cambiar pestana | 10 otra foto / cerrar foto | 11 guardar foto
 //12 compartir foto | 13 pose desde foto | 14 pose desde camara | 15 guardar pose | 16 exportar | 17 importar
 //18 seleccionar pose | 19 eliminar pose propia | 20 abrir galeria | 21 ver foto de la galeria | 22 eliminar foto
+//23 siguiente nivel de zoom (alejar/acercar)
 function aplicarAccion(accion, valor) {
     switch (accion) {
         case 0:
@@ -153,6 +155,7 @@ function aplicarAccion(accion, valor) {
             reiniciar_disparo();
             break;
         case 8:
+            cargar_lentes_traseros();
             abrir_panel(el.hoja_ajustes);
             break;
         case 9:
@@ -201,6 +204,9 @@ function aplicarAccion(accion, valor) {
         case 22:
             eliminarFotoActual();
             break;
+        case 23:
+            cambiarZoom();
+            break;
     }
 }
 
@@ -234,11 +240,21 @@ function mostrar_estado_carga(texto, es_error = false) {
     el.estado_carga.classList.toggle('error', es_error);
 }
 
-//Abre una camara y ajusta el espejo de la vista
+//Abre una camara y ajusta el espejo de la vista.
+//En la trasera usa el lente elegido en ajustes; si ya no existe, vuelve al automatico
 async function abrir_camara(orientacion) {
     estado.cambiando_camara = true;
     try {
-        const info = await camh_abrir(el.video, orientacion);
+        const lente = orientacion === 'environment' ? estado.ajustes.lente_trasero || null : null;
+        let info;
+        try {
+            info = await camh_abrir(el.video, orientacion, lente);
+        } catch (error) {
+            if (!lente) throw error;
+            estado.ajustes.lente_trasero = '';
+            escribir_json(CLAVE_AJUSTES, estado.ajustes);
+            info = await camh_abrir(el.video, orientacion);
+        }
         estado.orientacion = orientacion;
         estado.espejo = info.orientacion === 'user';
         estado.video_ancho = info.ancho;
@@ -247,10 +263,54 @@ async function abrir_camara(orientacion) {
         estado.ultimo_tiempo_video = -1;
         el.video.classList.toggle('espejo', estado.espejo);
         el.lienzo.classList.toggle('espejo', estado.espejo);
+        recalcular_encaje();
         reiniciar_disparo();
+        await preparar_zoom();
     } finally {
         estado.cambiando_camara = false;
     }
+}
+
+//Arma los niveles de zoom que permite la camara y arranca en el mas alejado
+async function preparar_zoom() {
+    const rango = camh_rango_zoom();
+    estado.zoom_niveles = [];
+    estado.zoom_indice = 0;
+    if (rango) {
+        const candidatos = [rango.min, 1, 2, 3].filter((valor) => valor >= rango.min && valor <= rango.max);
+        estado.zoom_niveles = [...new Set(candidatos.map((valor) => Math.round(valor * 10) / 10))].sort((a, b) => a - b);
+        if (estado.zoom_niveles.length) await camh_aplicar_zoom(estado.zoom_niveles[0]).catch(() => {});
+    }
+    actualizar_chip_zoom();
+}
+
+//Pasa al siguiente nivel de zoom (al llegar al maximo vuelve al mas alejado)
+async function cambiarZoom() {
+    if (estado.zoom_niveles.length < 2) return;
+    estado.zoom_indice = (estado.zoom_indice + 1) % estado.zoom_niveles.length;
+    await camh_aplicar_zoom(estado.zoom_niveles[estado.zoom_indice]).catch(() => {});
+    actualizar_chip_zoom();
+}
+
+function actualizar_chip_zoom() {
+    const nivel = estado.zoom_niveles[estado.zoom_indice];
+    el.zoom_chip.classList.toggle('oculto', estado.zoom_niveles.length < 2);
+    if (nivel !== undefined) el.zoom_chip.textContent = `${String(nivel).replace('.', ',')}x`;
+}
+
+//Llena el selector de lentes traseros (los nombres solo se conocen despues de dar permiso)
+async function cargar_lentes_traseros() {
+    if (!estado.iniciada) return;
+    const lentes = await camh_lentes_traseros().catch(() => []);
+    const opciones = [{ id: '', etiqueta: 'Automático' }, ...lentes.map((lente, indice) => ({ id: lente.id, etiqueta: `Lente ${indice + 1}` }))];
+    el.lente_trasero.replaceChildren(...opciones.map((opcion) => {
+        const elemento = document.createElement('option');
+        elemento.value = opcion.id;
+        elemento.textContent = opcion.etiqueta;
+        return elemento;
+    }));
+    el.lente_trasero.value = lentes.some((lente) => lente.id === estado.ajustes.lente_trasero) ? estado.ajustes.lente_trasero : '';
+    el.lente_trasero.closest('.ajuste').classList.toggle('oculto', lentes.length < 2);
 }
 
 //Cambia entre camara frontal y trasera
@@ -322,15 +382,31 @@ function ajustar_lienzo() {
 function recalcular_encaje() {
     if (!estado.personas_objetivo.length || !estado.lienzo_ancho) return;
     const tipo = estado.pose_actual.tipo;
+    // Zona donde se ve el video: en vista completa quedan franjas negras arriba y abajo
+    const zona = zona_video();
     const datos = {
         personas: estado.personas_objetivo,
         tipo,
-        ancho: estado.lienzo_ancho,
-        alto: estado.lienzo_alto,
-        margen_sup: tipo === 'frontal' ? 118 : 64,
-        margen_inf: tipo === 'frontal' ? 180 : 20,
+        ancho: zona.ancho,
+        alto: zona.alto,
+        margen_sup: Math.max(0, (tipo === 'frontal' ? 118 : 64) - zona.y),
+        margen_inf: Math.max(0, (tipo === 'frontal' ? 180 : 20) - (estado.lienzo_alto - zona.y - zona.alto)),
     };
-    estado.encaje = dibh_calcular_encaje(datos);
+    const encaje = dibh_calcular_encaje(datos);
+    estado.encaje = { ...encaje, dx: encaje.dx + zona.x, dy: encaje.dy + zona.y };
+}
+
+//Rectangulo que ocupa el video dentro del lienzo
+function zona_video() {
+    if (!estado.video_ancho || !estado.video_alto) return { x: 0, y: 0, ancho: estado.lienzo_ancho, alto: estado.lienzo_alto };
+    const mapeo = mapeo_video();
+    const ancho = Math.min(estado.lienzo_ancho, estado.video_ancho * mapeo.escala);
+    const alto = Math.min(estado.lienzo_alto, estado.video_alto * mapeo.escala);
+    return { x: Math.max(0, mapeo.dx), y: Math.max(0, mapeo.dy), ancho, alto };
+}
+
+function mapeo_video() {
+    return dibh_mapeo_video(estado.video_ancho, estado.video_alto, estado.lienzo_ancho, estado.lienzo_alto, estado.ajustes.vista === 'completa');
 }
 
 //Ciclo principal: detectar, comparar, disparar y dibujar en cada cuadro
@@ -338,8 +414,11 @@ function bucle() {
     requestAnimationFrame(bucle);
     if (!deth_listo() || estado.cambiando_camara || el.video.readyState < 2) return;
     // El tamano real del video puede cambiar despues de abrir la camara (rotacion, ajuste del telefono)
+    const ancho_antes = estado.video_ancho;
+    const alto_antes = estado.video_alto;
     estado.video_ancho = el.video.videoWidth || estado.video_ancho;
     estado.video_alto = el.video.videoHeight || estado.video_alto;
+    if (ancho_antes !== estado.video_ancho || alto_antes !== estado.video_alto) recalcular_encaje();
     const tiempo = el.video.currentTime;
     if (tiempo !== estado.ultimo_tiempo_video) {
         estado.ultimo_tiempo_video = tiempo;
@@ -445,7 +524,7 @@ function procesar_cuadro(resultado_deteccion) {
 
 //Revisa que las partes necesarias del cuerpo de una persona se vean en pantalla
 function revisar_encuadre(tipo, lm) {
-    const mapeo = dibh_mapeo_video(estado.video_ancho, estado.video_alto, estado.lienzo_ancho, estado.lienzo_alto);
+    const mapeo = mapeo_video();
     const se_ve = (nombre) => {
         const punto = lm[GH_PUNTOS[nombre]];
         if (!punto || punto.visibility < 0.5) return false;
@@ -743,7 +822,7 @@ function dibujar() {
         dibh_dibujar_siluetas(ctx, datos);
     }
     if (estado.ajustes.esqueleto && estado.detecciones.length) {
-        const mapeo = dibh_mapeo_video(estado.video_ancho, estado.video_alto, estado.lienzo_ancho, estado.lienzo_alto);
+        const mapeo = mapeo_video();
         dibh_dibujar_esqueleto(ctx, estado.detecciones, mapeo);
     }
 }
@@ -972,6 +1051,12 @@ async function cambiarAjuste(control) {
         case 'voz':
             if (valor === 'nunca') vozh_callar();
             break;
+        case 'vista':
+            aplicar_vista();
+            break;
+        case 'lente_trasero':
+            if (estado.iniciada && estado.orientacion === 'environment') await abrir_camara('environment').catch(() => {});
+            break;
         case 'modelo':
             if (!estado.iniciada) break;
             proponer_pista('Cargando modelo…', false, true);
@@ -993,6 +1078,13 @@ function sincronizar_ajustes() {
         else control.value = String(valor);
     });
     el.valor_umbral.textContent = `${estado.ajustes.umbral}%`;
+    aplicar_vista();
+}
+
+//Vista completa (se ve todo lo que sale en la foto) o pantalla llena (recorta los lados)
+function aplicar_vista() {
+    el.video.classList.toggle('completa', estado.ajustes.vista === 'completa');
+    recalcular_encaje();
 }
 
 primera_carga();

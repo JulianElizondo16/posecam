@@ -1,4 +1,4 @@
-// Camara del telefono: abrir, cambiar y capturar la foto (prefijo camh_)
+// Camara del telefono: abrir, cambiar, alejar/acercar y capturar la foto (prefijo camh_)
 
 let camh_flujo = null;
 
@@ -15,32 +15,59 @@ export function camh_cerrar() {
     }
 }
 
-// Abre la camara frontal ('user') o trasera ('environment') y la conecta al video
-export async function camh_abrir(video, orientacion) {
+// Abre la camara frontal ('user') o trasera ('environment') y la conecta al video.
+// Pide formato 4:3 porque es el sensor completo: 16:9 recorta la imagen y se ve mas cerca.
+// Con id_dispositivo abre ese lente especifico (gran angular, por ejemplo)
+export async function camh_abrir(video, orientacion, id_dispositivo = null) {
     camh_cerrar();
-    const vertical = window.innerHeight >= window.innerWidth;
     const datos = {
         audio: false,
         video: {
-            facingMode: { ideal: orientacion },
-            width: { ideal: vertical ? 1080 : 1920 },
-            height: { ideal: vertical ? 1920 : 1080 },
+            ...(id_dispositivo ? { deviceId: { exact: id_dispositivo } } : { facingMode: { ideal: orientacion } }),
+            width: { ideal: 1920 },
+            height: { ideal: 1440 },
+            aspectRatio: { ideal: 4 / 3 },
         },
     };
     try {
         camh_flujo = await navigator.mediaDevices.getUserMedia(datos);
     } catch (error) {
-        // Algunos telefonos rechazan la resolucion pedida: reintentar con lo minimo
+        // Algunos telefonos rechazan lo pedido: reintentar con lo minimo
         if (error.name !== 'OverconstrainedError') throw error;
-        camh_flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: orientacion } });
+        const minimo = { audio: false, video: id_dispositivo ? { deviceId: { exact: id_dispositivo } } : { facingMode: orientacion } };
+        camh_flujo = await navigator.mediaDevices.getUserMedia(minimo);
     }
     video.srcObject = camh_flujo;
     await video.play();
     if (!video.videoWidth) {
         await new Promise((resolver) => video.addEventListener('loadedmetadata', resolver, { once: true }));
     }
-    const ajustes = camh_flujo.getVideoTracks()[0]?.getSettings() || {};
-    return { ancho: video.videoWidth, alto: video.videoHeight, orientacion: ajustes.facingMode || orientacion };
+    const pista = camh_flujo.getVideoTracks()[0];
+    const ajustes = pista?.getSettings() || {};
+    return { ancho: video.videoWidth, alto: video.videoHeight, orientacion: ajustes.facingMode || orientacion, id_dispositivo: ajustes.deviceId || null };
+}
+
+// Rango de zoom que permite la camara abierta (null si el navegador no lo soporta)
+export function camh_rango_zoom() {
+    const pista = camh_flujo?.getVideoTracks()[0];
+    const capacidades = pista?.getCapabilities?.() || {};
+    if (!capacidades.zoom) return null;
+    return { min: capacidades.zoom.min, max: capacidades.zoom.max, actual: pista.getSettings().zoom ?? capacidades.zoom.min };
+}
+
+// Aplica un nivel de zoom a la camara abierta
+export async function camh_aplicar_zoom(valor) {
+    const pista = camh_flujo?.getVideoTracks()[0];
+    if (!pista) return;
+    await pista.applyConstraints({ advanced: [{ zoom: valor }] });
+}
+
+// Lentes traseros disponibles (algunos telefonos exponen el gran angular como camara aparte)
+export async function camh_lentes_traseros() {
+    const dispositivos = await navigator.mediaDevices.enumerateDevices();
+    return dispositivos
+        .filter((d) => d.kind === 'videoinput' && /back|rear|trasera|environment/i.test(d.label))
+        .map((d) => ({ id: d.deviceId, etiqueta: d.label }));
 }
 
 // Captura el cuadro actual del video a resolucion completa (sin la silueta encima)
