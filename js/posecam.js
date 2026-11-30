@@ -14,7 +14,8 @@ const el = {
     escenario: $('#escenario'), video: $('#video'), lienzo: $('#lienzo'), cuenta: $('#cuenta'), flash: $('#flash'),
     inicio: $('#inicio'), estado_carga: $('#estado_carga'), boton_iniciar: $('#boton_iniciar'),
     pose_tipo: $('#pose_tipo'), pose_nombre: $('#pose_nombre'), boton_guia: $('#boton_guia'), boton_invertir: $('#boton_invertir'),
-    pista: $('#pista'), auto_chip: $('#auto_chip'), zoom_chip: $('#zoom_chip'), lente_trasero: $('#lente_trasero'), anillo: $('#anillo_progreso'), puntaje: $('#puntaje'),
+    pista: $('#pista'), auto_chip: $('#auto_chip'), zoom_chip: $('#zoom_chip'), lente_trasero: $('#lente_trasero'),
+    referencia: $('#referencia'), foto_referencia: $('#foto_referencia'), credito_referencia: $('#credito_referencia'), anillo: $('#anillo_progreso'), puntaje: $('#puntaje'),
     ultima_foto: $('#ultima_foto'), icono_galeria: $('#icono_galeria'),
     hoja_poses: $('#hoja_poses'), hoja_ajustes: $('#hoja_ajustes'), hoja_galeria: $('#hoja_galeria'),
     rejilla: $('#rejilla_poses'), rejilla_galeria: $('#rejilla_galeria'),
@@ -55,7 +56,7 @@ const estado = {
     //Fotos
     foto_actual: null, url_ultima_foto: null, urls_galeria: [],
     //Ajustes guardados
-    ajustes: { voz: 'frontal', umbral: 85, esqueleto: false, guardar_espejo: true, modelo: 'lite', vista: 'completa', lente_trasero: '' },
+    ajustes: { voz: 'frontal', umbral: 85, esqueleto: false, guardar_espejo: true, modelo: 'lite', vista: 'completa', lente_trasero: '', guia: 'foto' },
 };
 
 //Lectura y escritura segura del almacenamiento del navegador
@@ -118,7 +119,7 @@ function registrar_app() {
 //6 auto on/off | 7 invertir pose | 8 abrir ajustes | 9 cambiar pestana | 10 otra foto / cerrar foto | 11 guardar foto
 //12 compartir foto | 13 pose desde foto | 14 pose desde camara | 15 guardar pose | 16 exportar | 17 importar
 //18 seleccionar pose | 19 eliminar pose propia | 20 abrir galeria | 21 ver foto de la galeria | 22 eliminar foto
-//23 siguiente nivel de zoom (alejar/acercar)
+//23 siguiente nivel de zoom (alejar/acercar) | 24 agrandar/achicar la foto de la pose
 function aplicarAccion(accion, valor) {
     switch (accion) {
         case 0:
@@ -130,6 +131,7 @@ function aplicarAccion(accion, valor) {
         case 2:
             estado.guia_visible = !estado.guia_visible;
             el.boton_guia.classList.toggle('apagado', !estado.guia_visible);
+            actualizar_referencia();
             break;
         case 3:
             estado.pestana = pestana_de_pose(estado.pose_actual);
@@ -207,6 +209,9 @@ function aplicarAccion(accion, valor) {
         case 23:
             cambiarZoom();
             break;
+        case 24:
+            el.referencia.classList.toggle('grande');
+            break;
     }
 }
 
@@ -263,6 +268,7 @@ async function abrir_camara(orientacion) {
         estado.ultimo_tiempo_video = -1;
         el.video.classList.toggle('espejo', estado.espejo);
         el.lienzo.classList.toggle('espejo', estado.espejo);
+        actualizar_referencia();
         recalcular_encaje();
         reiniciar_disparo();
         await preparar_zoom();
@@ -367,6 +373,24 @@ function actualizar_cabecera() {
     el.pose_tipo.textContent = (pose.tipo === 'selfie' ? 'Selfie' : 'Frontal') + (poh_es_pareja(pose) ? ' ×2' : '');
     el.pose_tipo.classList.toggle('frontal', pose.tipo === 'frontal');
     el.pose_nombre.textContent = pose.nombre + (estado.invertida ? ' ⇆' : '');
+    actualizar_referencia();
+}
+
+//Foto real de la pose en la esquina. Se voltea igual que la vista de la camara
+//(y otra vez si la pose se invirtio) para que se vea como un espejo de lo que hay que hacer
+function actualizar_referencia() {
+    const pose = estado.pose_actual;
+    const mostrar = !!pose?.foto && estado.guia_visible && estado.ajustes.guia !== 'silueta';
+    el.referencia.classList.toggle('oculto', !mostrar);
+    if (!mostrar) return;
+    if (el.foto_referencia.getAttribute('src') !== pose.foto) el.foto_referencia.src = pose.foto;
+    el.foto_referencia.classList.toggle('espejo', estado.espejo !== estado.invertida);
+    el.credito_referencia.textContent = pose.credito || '';
+}
+
+//La silueta se dibuja si la pose no tiene foto o si el ajuste la pide
+function silueta_visible() {
+    return estado.guia_visible && (!estado.pose_actual?.foto || estado.ajustes.guia !== 'foto');
 }
 
 //Ajusta el canvas al tamano de la pantalla
@@ -812,7 +836,7 @@ function dibujar() {
     const ctx = estado.ctx;
     if (!ctx) return;
     ctx.clearRect(0, 0, estado.lienzo_ancho, estado.lienzo_alto);
-    if (estado.guia_visible && estado.encaje) {
+    if (silueta_visible() && estado.encaje) {
         const personas = estado.personas_objetivo.map((objetivo, i) => ({
             puntos: objetivo.puntos,
             ignorar: objetivo.ignorar,
@@ -858,8 +882,17 @@ function renderizar_biblioteca() {
         tarjeta.dataset.valor = pose.id;
         tarjeta.setAttribute('role', 'button');
 
-        const miniatura = document.createElement('canvas');
-        miniatura.classList.toggle('espejo', estado.espejo);
+        // Poses base: la foto real. Poses propias: la silueta dibujada
+        let miniatura;
+        if (pose.foto) {
+            miniatura = document.createElement('img');
+            miniatura.src = pose.foto;
+            miniatura.alt = '';
+            miniatura.loading = 'lazy';
+        } else {
+            miniatura = document.createElement('canvas');
+            miniatura.classList.toggle('espejo', estado.espejo);
+        }
         const nombre = document.createElement('span');
         nombre.textContent = pose.nombre;
         tarjeta.append(miniatura, nombre);
@@ -881,7 +914,7 @@ function renderizar_biblioteca() {
             tarjeta.append(borrar);
         }
         el.rejilla.append(tarjeta);
-        dibh_dibujar_miniatura(miniatura, pose.personas, pose.tipo);
+        if (!pose.foto) dibh_dibujar_miniatura(miniatura, pose.personas, pose.tipo);
     }
 }
 
@@ -1053,6 +1086,9 @@ async function cambiarAjuste(control) {
             break;
         case 'vista':
             aplicar_vista();
+            break;
+        case 'guia':
+            actualizar_referencia();
             break;
         case 'lente_trasero':
             if (estado.iniciada && estado.orientacion === 'environment') await abrir_camara('environment').catch(() => {});

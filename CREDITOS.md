@@ -1,6 +1,6 @@
 # Créditos de las poses base
 
-Las poses base salen de fotos reales con licencia abierta (encontradas con Openverse). La app **no incluye las fotos**: solo guarda la posición de los puntos del cuerpo, detectada con MediaPipe.
+Las poses base salen de fotos reales con licencia abierta (encontradas con Openverse). La app muestra cada foto (reducida y recortada) como guía y compara tu cuerpo con los puntos detectados en ella con MediaPipe.
 
 | Pose | Foto original | Autor | Licencia | Fuente |
 |---|---|---|---|---|
@@ -23,7 +23,6 @@ Las poses base salen de fotos reales con licencia abierta (encontradas con Openv
 | Paz junto a la cara | A Little Late for the Daily Create Selfie Peace Sign Flash | cogdogblog | CC BY 2.0 | https://www.flickr.com/photos/37996646802@N01/14559645621 |
 | Silencio | Ssshhhhhh! #quiet #self #selfie #portrait #hush #shush | a.drian | CC BY-ND 2.0 | https://www.flickr.com/photos/7197250@N06/8426415401 |
 | Mano en la cabeza | Model Posing | Tim Reckmann - a59.de | CC BY 2.0 | https://www.flickr.com/photos/115225894@N07/14964747655 |
-| Mano al sombrero | Street Portrait #022/100 Ashley | The Urban Scot | CC BY-ND 2.0 | https://www.flickr.com/photos/57676038@N06/17622521839 |
 | Selfie clásica | ☺😃😀 Hi! #frozen #disneyprincess #lookalike !? #elsa #disney #arendelle #girl #selfie #vsco #vscocam #lgg3cameraphone #braids #braid #Made with @nocrop_rc #rcnocrop | BrittReneePhotography | CC BY-SA 2.0 | https://www.flickr.com/photos/36158105@N07/17009606999 |
 | Señalándose | Model Pose | psmithy | CC BY 2.0 | https://www.flickr.com/photos/22798311@N00/2958443492 |
 | De la mano | ARIANA + GERARDO + ENGAGEMENT SESSION | Eduardo Pavon | CC BY-SA 2.0 | https://www.flickr.com/photos/29149287@N00/6128971674 |

@@ -35,7 +35,7 @@ index.html                 Pantalla única (cámara, barras, hojas y modales)
 sw.js                      Service worker: app instalable y sin conexión
 manifest.json, img/        Manifiesto e íconos de la app
 css/posecam.css            Estilos
-js/datos/poses_base.js     Poses base sacadas de fotos reales (créditos en CREDITOS.md)
+js/datos/poses_base.js     Poses base sacadas de fotos reales; las fotos están en img/poses/ (créditos en CREDITOS.md)
 js/posecam.js              Componente principal: primera_carga(), aplicarAccion(accion) con switch numerado (0-23)
 js/helpers/
   camara_helper.js         camh_  abrir/cambiar cámara (4:3, sensor completo), zoom, lentes traseros, capturar foto

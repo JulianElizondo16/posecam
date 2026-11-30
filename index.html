@@ -49,6 +49,12 @@
     <!-- Pista de correccion -->
     <div id="pista_caja"><span id="pista">Toca "Iniciar" para empezar</span></div>
 
+    <!-- Foto real de la pose (tocar para agrandar) -->
+    <button type="button" id="referencia" class="referencia oculto" data-accion="24" aria-label="Agrandar foto de la pose">
+        <img id="foto_referencia" alt="Foto de referencia de la pose">
+        <span id="credito_referencia"></span>
+    </button>
+
     <!-- Barra inferior -->
     <footer id="barra_inferior">
         <button type="button" class="boton-redondo boton-galeria" data-accion="20" aria-label="Galería">
@@ -133,6 +139,14 @@
         <label class="ajuste ajuste-fila">
             <span>Guardar selfies en espejo (como te ves)</span>
             <input type="checkbox" data-ajuste="guardar_espejo">
+        </label>
+        <label class="ajuste">
+            <span>Guía en pantalla</span>
+            <select data-ajuste="guia">
+                <option value="foto">Solo la foto de la pose</option>
+                <option value="ambas">Foto y silueta</option>
+                <option value="silueta">Solo la silueta</option>
+            </select>
         </label>
         <label class="ajuste">
             <span>Vista de la cámara</span>
