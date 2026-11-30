@@ -11,15 +11,22 @@ Cámara con poses guiadas: eliges una pose, te colocas dentro de la silueta y la
 
 Con el certificado propio todo funciona, excepto **instalar la app y usarla sin conexión**: el navegador no permite service workers con un certificado no válido.
 
-## Instalarla como app (HTTPS válido por Tailscale, solo para tus dispositivos)
+## Versión publicada (instalable)
 
-1. En https://login.tailscale.com/admin/dns, activa **HTTPS Certificates** (MagicDNS ya está activo).
-2. Con `iniciar.bat` corriendo, en una consola ejecuta:
-   `tailscale serve --bg https+insecure://localhost:8443`
-3. En el teléfono, con Tailscale conectado, abre `https://<nombre-de-tu-pc>.<tu-tailnet>.ts.net` (lo muestra `tailscale status`). Esta vez no sale ningún aviso.
-4. Menú del navegador → **Agregar a pantalla de inicio / Instalar app**.
+**https://julianelizondo16.github.io/posecam/**: GitHub Pages publica cada `git push` a `main`.
+Desde el teléfono: menú del navegador → **Instalar app / Agregar a pantalla de inicio**. Funciona sin conexión después de la primera carga.
 
-Para dejar de servirla: `tailscale serve reset`.
+Al cambiar archivos de la app, sube `VERSION` en `sw.js` para que los teléfonos descarguen la versión nueva.
+
+## App Android (TWA con Bubblewrap)
+
+La app Android envuelve la web publicada: es el mismo código, abierto en Chrome a pantalla completa. El proyecto Android y la llave de firma están **fuera de este repositorio**.
+
+- Herramientas: JDK 17 y Android SDK instalados en otra carpeta; Bubblewrap CLI (`npm i -g @bubblewrap/cli`), configurado en `~/.bubblewrap/config.json`.
+- Recompilar después de cambiar `twa-manifest.json` (sube `appVersionCode`):
+  `bubblewrap update`, y luego `bubblewrap build` con las variables `BUBBLEWRAP_KEYSTORE_PASSWORD` y `BUBBLEWRAP_KEY_PASSWORD`.
+- Los cambios en la web **no** necesitan recompilar la app: la app siempre carga la versión publicada.
+- Para que se abra sin barra de navegador, el dominio debe servir `/.well-known/assetlinks.json` con la huella SHA-256 de la llave de firma (y la de Play App Signing si se sube a Play Store).
 
 ## Estructura
 
