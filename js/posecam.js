@@ -111,7 +111,17 @@ function primera_carga() {
 //Registra el service worker (app instalable y sin conexion). Solo funciona con un certificado valido
 function registrar_app() {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
-    navigator.serviceWorker.register('sw.js').catch(() => { /* certificado propio: se ignora */ });
+    // Si habia una version anterior y se instala una nueva, recargar una vez para usarla
+    const habia_version = !!navigator.serviceWorker.controller;
+    let recargando = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!habia_version || recargando) return;
+        recargando = true;
+        window.location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+        .then((registro) => registro.update())
+        .catch(() => { /* certificado propio: se ignora */ });
 }
 
 //Acciones de los botones (data-accion):

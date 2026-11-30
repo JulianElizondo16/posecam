@@ -1,5 +1,5 @@
 // Service worker de PoseCam: guarda la app en el telefono para abrirla sin conexion
-const VERSION = 'posecam-v6';
+const VERSION = 'posecam-v7';
 
 // Archivos de la app que se guardan al instalar (los modelos y wasm se guardan la primera vez que se usan)
 const ESENCIALES = [
@@ -57,8 +57,9 @@ self.addEventListener('fetch', (evento) => {
         return;
     }
 
+    // no-cache: siempre pregunta al servidor si hay version nueva (si no, el navegador usa su copia hasta 10 minutos)
     evento.respondWith(
-        fetch(peticion)
+        fetch(peticion, { cache: 'no-cache' })
             .then((respuesta) => {
                 if (respuesta.ok) {
                     const copia = respuesta.clone();
