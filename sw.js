@@ -1,5 +1,5 @@
 // Service worker de PoseCam: guarda la app en el telefono para abrirla sin conexion
-const VERSION = 'posecam-v4';
+const VERSION = 'posecam-v5';
 
 // Archivos de la app que se guardan al instalar (los modelos y wasm se guardan la primera vez que se usan)
 const ESENCIALES = [
@@ -15,6 +15,7 @@ const ESENCIALES = [
     'js/helpers/geometria_helper.js',
     'js/helpers/poses_helper.js',
     'js/helpers/voz_helper.js',
+    'js/datos/poses_base.js',
     'img/icono.svg',
     'img/icono-180.png',
     'img/icono-192.png',
